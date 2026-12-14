@@ -1,0 +1,4 @@
+items.db
+data/
+__pycache__/
+*.py[cod]
