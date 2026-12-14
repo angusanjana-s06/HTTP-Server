@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Items</title>
+  <style>
+    body { max-width: 700px; margin: 40px auto; padding: 0 16px; font: 16px Arial, sans-serif; }
+    form, .item { border: 1px solid #ccc; border-radius: 8px; padding: 16px; margin: 12px 0; }
+    input, textarea { box-sizing: border-box; display: block; width: 100%; margin: 8px 0 12px; padding: 9px; }
+    button { margin-right: 8px; padding: 8px 12px; cursor: pointer; }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>My Items</h1>
+
+  <form id="new-item-form">
+    <h2>Add an item</h2>
+    <label>Name <input name="name" required></label>
+    <label>Description <textarea name="description"></textarea></label>
+    <button type="submit">Add item</button>
+  </form>
+
+  <p id="message" role="status"></p>
+  <section id="items"></section>
+
+  <script>
+    const itemsElement = document.querySelector("#items");
+    const messageElement = document.querySelector("#message");
+
+    async function loadItems() {
+      messageElement.textContent = "Loading…";
+      try {
+        const response = await fetch("/items");
+        if (!response.ok) throw new Error("Could not load items");
+        const data = await response.json();
+
+        itemsElement.replaceChildren();
+        for (const item of data.items) {
+          const card = document.createElement("article");
+          card.className = "item";
+
+          const title = document.createElement("h2");
+          title.textContent = item.name;
+
+          const description = document.createElement("p");
+          description.textContent = item.description || "No description";
+
+          const editButton = document.createElement("button");
+          editButton.textContent = "Edit";
+          editButton.addEventListener("click", () => editItem(item));
+
+          const deleteButton = document.createElement("button");
+          deleteButton.textContent = "Delete";
+          deleteButton.addEventListener("click", () => deleteItem(item.id));
+
+          card.append(title, description, editButton, deleteButton);
+          itemsElement.append(card);
+        }
+        messageElement.textContent = data.items.length ? "" : "No items yet.";
+      } catch (error) {
+        messageElement.textContent = error.message;
+        messageElement.className = "error";
+      }
+    }
+
+    document.querySelector("#new-item-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+
+      try {
+        const response = await fetch("/items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: form.get("name"),
+            description: form.get("description")
+          })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not add item");
+
+        event.target.reset();
+        messageElement.textContent = "Item added.";
+        messageElement.className = "";
+        await loadItems();
+      } catch (error) {
+        messageElement.textContent = error.message;
+        messageElement.className = "error";
+      }
+    });
+
+    async function editItem(item) {
+      const name = prompt("Edit item name:", item.name);
+      if (name === null) return;
+
+      const description = prompt("Edit description:", item.description);
+      if (description === null) return;
+
+      try {
+        const response = await fetch(`/items/${item.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, description })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not edit item");
+
+        messageElement.textContent = "Item updated.";
+        messageElement.className = "";
+        await loadItems();
+      } catch (error) {
+        messageElement.textContent = error.message;
+        messageElement.className = "error";
+      }
+    }
+
+    async function deleteItem(id) {
+      if (!confirm("Delete this item?")) return;
+
+      try {
+        const response = await fetch(`/items/${id}`, { method: "DELETE" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not delete item");
+
+        messageElement.textContent = "Item deleted.";
+        messageElement.className = "";
+        await loadItems();
+      } catch (error) {
+        messageElement.textContent = error.message;
+        messageElement.className = "error";
+      }
+    }
+
+    loadItems();
+  </script>
+</body>
+</html>
